@@ -68,6 +68,17 @@ BGM は都節音階・陽音階で新しく作りました（海：尺八と琴�
 - 島の座標：国土地理院 地名検索
 - 3D 描画：[three.js](https://threejs.org/)（MIT License）
 
+## 言語（15 言語）
+
+日本語・英語・スペイン語（中南米）・ポルトガル語（ブラジル）・ドイツ語・フランス語・イタリア語・韓国語・中国語（繁体字）・インドネシア語・ロシア語・ベトナム語・トルコ語・タイ語・アラビア語に対応しています。
+
+- 画面の文言はすべて `js/lang/<言語>.js` にあります（遊び方のページの本文も `howto_body`）。コードでは `t('キー', { 値 })` で使い、文言を直接書きません。HTML は `data-i18n="キー"`
+- 言語の決め方：URL の `?lang=`（例 `?lang=ko`、`es-419`・`pt-BR`・`zh-TW` も可）→ 前に選んだ言語 → 端末の言語。タイトル画面と遊び方のページの選択欄で切り替えられます
+- アラビア語は右から左（`dir="rtl"`）。ゲーム中の HUD の配置は左右を入れ替えません
+- 島・武将の名前：日本語は漢字、中国語は繁体字（`js/lang/names-zh-TW.js`）、韓国語はハングル、ロシア語はキリル文字（`js/translit.js`）、ほかはローマ字
+- 宗教を連想させる言葉は使わない決まりです（日本語の元の文言を除く）。翻訳を直したら `node tools/check-lang.mjs <言語>` で、キー・`{値}`・HTML のタグ・禁止語を点検します
+- Android のホーム画面の名前は `android/app/src/main/res/values-<言語>/strings.xml`
+
 ## Android アプリ
 
 Capacitor 8 で Android アプリにしています（パッケージ名 `jp.techgym.kaizoku`、縦画面）。構成は techgymjp/jet-fighter の `docs/ANDROID_PORTING.md` と同じです。ホーム画面の名前は、端末が日本語なら「海賊王」、それ以外は「Pirate King」です。

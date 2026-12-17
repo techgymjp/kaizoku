@@ -103,7 +103,7 @@ export function applyHTML(root = document) {
   document.documentElement.lang = lang;
   document.documentElement.dir = isRTL() ? 'rtl' : 'ltr';
   document.body.classList.toggle('lang-en', lang !== 'ja'); // 日本語以外は欧文向けの文字の詰め方にする
-  for (const l of LANGS) document.body.classList.toggle('lang-' + l[0], l[0] === lang);
+  for (const l of LANGS) if (l[0] !== 'en') document.body.classList.toggle('lang-' + l[0], l[0] === lang); // lang-en は上の「日本語以外」の印に使う
   for (const el of root.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
   for (const el of root.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
   const sel = root.getElementById && root.getElementById('langSel');

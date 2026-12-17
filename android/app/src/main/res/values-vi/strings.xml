@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- ホーム画面に出る名前（短く） -->
+    <string name="app_name">Vua Hải Tặc</string>
+    <string name="title_activity_main">Hải tặc Seto</string>
+</resources>

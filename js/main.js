@@ -453,8 +453,16 @@ function updateHelp() {
     : t('w_s_forward_back');
   const lab = sea ? [t('guns'), t('cannon'), t('full'), ''] : [t('sword'), t('spear'), t('full'), t('board')];
   $('btnLand').classList.add('hidden'); // 上陸・乗船は港や船に近づけば自動
-  ['btnSword', 'btnSpear', 'btnDash', 'btnLand'].forEach((id, i) => { $(id).textContent = lab[i]; delete $(id).dataset.i18n; });
+  ['btnSword', 'btnSpear', 'btnDash', 'btnLand'].forEach((id, i) => { $(id).textContent = lab[i]; delete $(id).dataset.i18n; fitLabel($(id)); });
 }
+// 丸いボタンの文字が長い言語では、1 行に収まるまで文字を小さくする
+function fitLabel(el) {
+  el.style.fontSize = '';
+  if (!el.textContent || el.classList.contains('hidden')) return;
+  let fs = parseFloat(getComputedStyle(el).fontSize) || 14;
+  for (let k = 0; k < 12 && el.scrollWidth > el.clientWidth * 0.9 && fs > 9; k++) { fs -= 1; el.style.fontSize = fs + 'px'; }
+}
+addEventListener('resize', () => { for (const id of ['btnSword', 'btnSpear', 'btnDash']) fitLabel($(id)); });
 let hudT = 0;
 function updateHUD(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;

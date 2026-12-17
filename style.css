@@ -369,3 +369,13 @@ body.native .share-native { display: inline-block; }
 @media (max-height: 560px) { .store-links { margin-top: 6px; } .store-links a { font-size: 12px; padding: 4px 12px; } }
 /* アプリではバナー広告の分だけ下をあける */
 body.native #title .title-inner, body.native #result .panel, body.native #pause .panel { margin-bottom: 64px; }
+/* アラビア語：画面の文は右から左。ただしゲーム中の HUD（体力・案内・ボタンの配置）は左右を入れ替えない */
+[dir="rtl"] #hud, [dir="rtl"] #tags, [dir="rtl"] #floats { direction: ltr; }
+[dir="rtl"] #hud .pname, [dir="rtl"] #hud .lbl, [dir="rtl"] #navName, [dir="rtl"] #navInfo, [dir="rtl"] #hud .route span, [dir="rtl"] .tbtn, [dir="rtl"] #tags * { unicode-bidi: plaintext; }
+
+/* ボタンの文字は 1 行（長い言語は main.js の fitLabel で小さくする） */
+.tbtn { white-space: nowrap; overflow: hidden; }
+/* 画面中央の見出し・メッセージは、文の書き出しの文字で左右の向きを決める（アラビア語の文に入る日本の地名など） */
+#banner .b-main, #banner .b-sub, #msgs .msg, .float, #landPrompt { unicode-bidi: plaintext; }
+/* アラビア文字は字間をあけるとつながりが切れるので、どこでも字間を 0 にする */
+body.lang-ar, body.lang-ar * { letter-spacing: 0 !important; }

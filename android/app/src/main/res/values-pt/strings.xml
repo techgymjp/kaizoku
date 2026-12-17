@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- ホーム画面に出る名前（短く） -->
+    <string name="app_name">Rei Pirata</string>
+    <string name="title_activity_main">Piratas de Seto</string>
+</resources>

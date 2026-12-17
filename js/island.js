@@ -2,14 +2,14 @@
 // 戦い方は「孤軍奮闘小早川」と同じ（駆＝ダッシュ、刀＝3 連目で回転斬り・弾を弾く、槍＝駆を使い 2 人まで貫く、おむすびで回復）
 import * as THREE from './vendor/three.module.min.js';
 import { DEM, hPx, px2ll, lon2gx, lat2gy, gx2lon, gy2lat, loadImage, fetchWithTimeout, SEA_FLOOR } from './geo.js';
-import { LANDMARKS, ISLAND_NOTES, ISLAND_NOTES_EN, ISLAND_BOSSES, ZONES, zoneAt, maxHpFor } from './data.js';
+import { LANDMARKS, ZONES, zoneAt, maxHpFor } from './data.js';
 import { decodeMVT } from './mvt.js';
 import { Fireworks } from './fireworks.js';
 import { animateChest, makeFishingPort, makeCrewman, makeWarrior, poseWarrior, makeTorii, makeHall, makePagoda, makeJoyato, makeChest, makeOnigiri, makeShip, makeDeer, makeRabbit, makeGangi, makePumpkin, mat } from './models.js';
 import { Sfx } from './audio.js';
 import { LITE } from './perf.js';
 import { msg, banner, flash, Floats, Tags, $ } from './ui.js';
-import { L, islandName } from './i18n.js';
+import { t, islandName, capName, getLang, hasText } from './i18n.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -109,7 +109,7 @@ export class Island {
     const gx0 = cgx - half / mpp, gy0 = cgy - half / mpp;
     this.gx0 = gx0; this.gy0 = gy0;
     // ---- 標高 ----
-    onText && onText(L('地形を測っています……（国土地理院 5m メッシュ）', 'Surveying the land… (GSI 5 m elevation mesh)'));
+    onText && onText(t('surveying_the_land_gsi'));
     const tx0 = Math.floor(gx0 / 256), tx1 = Math.floor((gx0 + size / mpp) / 256), ty0 = Math.floor(gy0 / 256), ty1 = Math.floor((gy0 + size / mpp) / 256);
     const tilesA = new Map(), tilesB = new Map();
     const jobs = [];
@@ -158,7 +158,7 @@ export class Island {
     for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) { const k = j * N + i; if (!walk[k] && (walk[k - 1] || walk[k + 1] || walk[k - N] || walk[k + N]) && H[k] > -5) walk2[k] = 2; }
     this.walk = walk2;
     // ---- 空中写真 ----
-    onText && onText(L('空から島を見ています……（国土地理院 空中写真）', 'Looking down from the sky… (GSI aerial photos)'));
+    onText && onText(t('looking_down_from_the'));
     const pz = 17; // 約 1m / 画素
     const pscale = 2 ** (pz - Z);
     const pgx0 = gx0 * pscale, pgy0 = gy0 * pscale, pw = Math.ceil((size / mpp) * pscale);
@@ -176,7 +176,7 @@ export class Island {
     }
     this.photo = cv; this.photoCtx = cg;
     // ---- 建物・社寺（ベクトルタイル） ----
-    onText && onText(L('家並みと社寺を建てています……', 'Building houses, shrines and temples…'));
+    onText && onText(t('building_houses_shrines_and'));
     const vt = { building: [], symbol: [], label: [], road: [] };
     if (online) {
       const vz = 16, vs = 2 ** (vz - Z);
@@ -197,7 +197,7 @@ export class Island {
       await Promise.all(vj);
     }
     this.vt = vt;
-    onText && onText(L('上陸の支度……', 'Preparing to land…'));
+    onText && onText(t('preparing_to_land'));
     this.buildScene(lx, lz, sx, sz, start, photoOK);
     return true;
   }
@@ -370,11 +370,12 @@ export class Island {
     this.t = 0;
     this.fw = new Fireworks(S, 0.5, true);
     // 島の案内
-    const note = ISLAND_NOTES[this.isl.id];
-    banner(L(`${this.isl.name}に上陸`, `Landed on ${islandName(this.isl)}`), L(note || (this.isl.kana ? `（${this.isl.kana}）` : ''), ISLAND_NOTES_EN[this.isl.id] || ''));
-    msg(this.G.taken.has(this.isl.id) ? L('この島の財宝はもう奪った。', 'You already took this island’s treasure.') : L('光の柱の下に財宝がある。奪って船に戻れ！', 'The treasure lies under the pillar of light. Grab it and get back to the ship!'), 'sys', 5);
-    if (!this.online) msg(L('（地理院タイルを読めないため、粗い地形で再現しています）', '(GSI tiles unavailable — using coarse terrain)'), 'sys', 5);
-    else if (!photoOK) msg(L('（空中写真を読めなかったため、色で塗っています）', '(Aerial photos unavailable — painted by elevation)'), 'sys', 4);
+    // 島の言い伝え（言語ファイルの note_<島ID>）。無い島は、日本語ならよみがなを出す
+    const nk = 'note_' + this.isl.id;
+    banner(t('landed_on', { island: islandName(this.isl) }), hasText(nk) ? t(nk) : getLang() === 'ja' && this.isl.kana ? `（${this.isl.kana}）` : '');
+    msg(this.G.taken.has(this.isl.id) ? t('you_already_took_this') : t('the_treasure_lies_under'), 'sys', 5);
+    if (!this.online) msg(t('gsi_tiles_unavailable_using'), 'sys', 5);
+    else if (!photoOK) msg(t('aerial_photos_unavailable_painted'), 'sys', 4);
   }
 
   buildFar() {
@@ -672,7 +673,7 @@ export class Island {
   placeTreasure(px, pz) {
     const G = this.G;
     const cands = [];
-    for (const s of this.shrines) if (this.canWalkLoose(s.x, s.z) && hypot(s.x - px, s.z - pz) <= 420) cands.push({ x: s.x, z: s.z, w: s.kind === 'shrine' ? 3 : 2, name: s.name || (s.kind === 'shrine' ? L('島の神社', 'island shrine') : L('島の寺', 'island temple')) });
+    for (const s of this.shrines) if (this.canWalkLoose(s.x, s.z) && hypot(s.x - px, s.z - pz) <= 420) cands.push({ x: s.x, z: s.z, w: s.kind === 'shrine' ? 3 : 2, name: s.name || (s.kind === 'shrine' ? t('island_shrine') : t('island_temple')) });
     // 高いところ
     let hi = null, hh = -1;
     for (let k = 0; k < 4000; k++) {
@@ -680,7 +681,7 @@ export class Island {
       if (!this.canWalkLoose(x, z)) continue;
       const d = hypot(x - px, z - pz); if (d < 200 || d > 400) continue;
       if (this.inBuilding(x, z)) continue;
-      const h = this.hAt(x, z); if (h > hh) { hh = h; hi = { x, z, w: 1, name: L('島の高台', 'hilltop') }; }
+      const h = this.hAt(x, z); if (h > hh) { hh = h; hi = { x, z, w: 1, name: t('hilltop') }; }
     }
     if (hi) cands.push(hi);
     let best = null, bs = -1e9;
@@ -691,8 +692,8 @@ export class Island {
     }
     if (!best) {
       // 何も無ければ上陸地点から内陸へ（できるだけ 300m 前後）
-      for (let k = 0; k < 800 && !best; k++) { const a = rand(0, TAU), d = k < 400 ? rand(200, 400) : rand(60, 200); const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (this.canWalkLoose(x, z)) best = { x, z, name: L('島の奥', 'inland') }; }
-      if (!best) best = { x: px, z: pz, name: L('浜', 'beach') };
+      for (let k = 0; k < 800 && !best; k++) { const a = rand(0, TAU), d = k < 400 ? rand(200, 400) : rand(60, 200); const x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (this.canWalkLoose(x, z)) best = { x, z, name: t('inland') }; }
+      if (!best) best = { x: px, z: pz, name: t('beach') };
     }
     // 建物に埋まらないよう少しずらす
     for (let k = 0; k < 30 && !this.canWalk(best.x, best.z); k++) { best.x += rand(-4, 4); best.z += rand(-4, 4); }
@@ -719,10 +720,10 @@ export class Island {
     const roster = (this.G.roster && this.G.roster.byIsland[this.isl.id]) || [];
     const pool = roster.map((c) => (c && !slain.has(c.ja) ? c : null));
     let gen = 0;
-    const nameless = () => { gen++; const n = ['一', '二', '三', '四', '五', '六', '七'][gen - 1] || gen; return { ja: `${this.isl.name}の足軽大将 其の${n}`, en: `Ashigaru captain #${gen} of ${islandName(this.isl)}`, style: 'jp', nameless: true }; };
+    const nameless = () => { gen++; return { ja: `${this.isl.id}:ashigaru${gen}`, en: `${this.isl.id}:ashigaru${gen}`, isl: this.isl, n: gen, style: 'jp', nameless: true }; };
     const cap = pool[0] || nameless();
     this.cap = cap;
-    const boss = { name: L(`${cap.ja}（${this.isl.name}の頭目）`, `${cap.en} (boss of ${islandName(this.isl)})`), short: L(cap.ja, cap.en), hp: 230 + prog * 260, pow: 18 + prog * 10, brave: Math.random() < 0.5 + prog * 0.3 };
+    const boss = { name: t('boss_of', { captain: capName(cap), island: islandName(this.isl) }), short: capName(cap), hp: 230 + prog * 260, pow: 18 + prog * 10, brave: Math.random() < 0.5 + prog * 0.3 };
     this.boss = boss;
     const place = (cx, cz, r) => { for (let k = 0; k < 60; k++) { const a = rand(0, TAU), d = rand(2, r); const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (this.canWalk(x, z)) return [x, z]; } return null; };
     // 小早川のように、頭目が率いる軍勢がいくつも布陣する
@@ -745,7 +746,7 @@ export class Island {
       let gcap = cap;
       if (u > 0) gcap = pool[u] || nameless();
       const group = 'u' + u;
-      const info = u === 0 ? boss : { name: L(`${gcap.ja}の軍勢`, `${gcap.en}'s band`), short: L(gcap.ja, gcap.en), hp: boss.hp * 0.7, pow: boss.pow * 0.85, brave: Math.random() < 0.5, west: false, capJa: gcap.ja };
+      const info = u === 0 ? boss : { name: t('band_of', { captain: capName(gcap) }), short: capName(gcap), hp: boss.hp * 0.7, pow: boss.pow * 0.85, brave: Math.random() < 0.5, west: false, capJa: gcap.ja };
       if (u === 0) { info.west = false; info.capJa = cap.ja; }
       if (u === 0 && T.taken) continue;
       const g = place(cx, cz, 8);
@@ -787,14 +788,14 @@ export class Island {
       this.scene.add(m);
       this.critters.push({ m, x, z, a: rand(0, TAU), t: rand(0, 3), kind });
     }
-    msg(kind === 'deer' ? L('神の使いの鹿がいる……', 'Sacred deer, messengers of the gods…') : L('うさぎが寄ってきた', 'Rabbits come hopping over'), 'sys', 4);
+    msg(kind === 'deer' ? t('sacred_deer_messengers_of') : t('rabbits_come_hopping_over'), 'sys', 4);
   }
 
   activate(group) {
     for (const e of this.enemies) if (e.alive && e.state === 'hold' && (!group || e.group === group)) e.state = 'chase';
     for (const u of this.units || []) if (!u.active && (!group || u.group === group)) {
       u.active = true;
-      msg(L(`${u.info.short}の軍勢が攻めてきた！`, `${u.info.short}'s band is attacking!`), 'warn', 4);
+      msg(t('s_band_is_attacking', { short: u.info.short }), 'warn', 4);
       const P = this.P, d = hypot(u.x - P.x, u.z - P.z);
       Sfx.horn(clamp(0.4 - d / 900, 0.08, 0.4), clamp((u.x - P.x) / 300, -1, 1), 0.9 + Math.random() * 0.2);
       Sfx.swell(0.6);
@@ -835,12 +836,12 @@ export class Island {
       T.taken = true;
       G.taken.add(this.isl.id);
       G.gold += T.value;
-      { const up = maxHpFor(G.taken.size) - G.maxHp; if (up > 0) { G.maxHp += up; G.hp += up; setTimeout(() => msg(L(`船の守りが固くなった！ 体力の上限 +${up}（${G.maxHp}）`, `Your ship grows stronger! Max HP +${up} (${G.maxHp})`), 'kill', 4), 1200); } }
+      { const up = maxHpFor(G.taken.size) - G.maxHp; if (up > 0) { G.maxHp += up; G.hp += up; setTimeout(() => msg(t('your_ship_grows_stronger', { up, maxHp: G.maxHp }), 'kill', 4), 1200); } }
       T.m.userData.lid.rotation.x = -1.9; T.m.userData.beam.visible = false; T.m.userData.glow.visible = false;
       for (let k = 0; k < 30; k++) this.sprite(k % 2 ? '#ffe070' : '#ffffff', T.x, this.hAt(T.x, T.z) + 2, T.z, 0.6, 1.2, rand(-6, 6), rand(4, 12), rand(-6, 6), 0.5, 8);
       Sfx.treasure(); Sfx.swell(0.8);
-      banner(L(`財宝を奪った！ +${T.value}両`, `Treasure taken! +${T.value} ryō`), L(`${T.place}の宝。船に戻れ`, `From the ${T.place}. Back to the ship!`));
-      msg(L('島の海賊どもが追ってくる！', 'The island pirates are coming after you!'), 'warn', 4);
+      banner(t('treasure_taken_ry', { value: T.value }), t('from_the_back_to', { place: T.place }));
+      msg(t('the_island_pirates_are'), 'warn', 4);
       this.activate();
       flash('rgba(255,230,120,0.4)');
       { const hd = P.heading ?? P.face, fx = P.x + Math.cos(hd) * 70, fz = P.z + Math.sin(hd) * 70; this.fw.show(fx, Math.max(0, this.hAt(fx, fz)) - 14, fz, 10, false, 0.35, 90); } // 財宝を取ったら、目の前の空に花火
@@ -850,7 +851,7 @@ export class Island {
     // 船に戻れば自動で乗る（上陸してすぐ乗らないよう、一度船から離れてから）
     if (ds > 30) this.leftShip = true;
     $('landPrompt').classList.add('hidden');
-    if (ds < 11 && (this.leftShip || T.taken) && !P.dead) { msg(L('船に乗り込んだ！', 'All aboard!'), 'sys', 2); G.board(); return; }
+    if (ds < 11 && (this.leftShip || T.taken) && !P.dead) { msg(t('all_aboard'), 'sys', 2); G.board(); return; }
     I.land = false;
     // 音
     let th = 0;
@@ -988,13 +989,13 @@ export class Island {
       const dx = b.x - P.x, dz = b.z - P.z, d = hypot(dx, dz);
       if (d < range + 0.6 && (spin || Math.abs(angDiff(Math.atan2(dz, dx), a)) < arc)) {
         b.life = 0; Sfx.clang(); this.spark(b.x, b.y, b.z, '#fff6c0');
-        this.floats.add(b.x, b.y + 0.5, b.z, L('弾いた！', 'Deflected!'), '#fff6c0');
+        this.floats.add(b.x, b.y + 0.5, b.z, t('deflected'), '#fff6c0');
       }
     }
   }
   doSpear(I) {
     const P = this.P, G = this.G;
-    if (G.st < K.SPEAR_ST) { P.cdSpear = 0.3; this.floats.add(P.x, P.y + 2.6, P.z, L('息が切れた', 'Out of breath'), '#ffdc78'); return; }
+    if (G.st < K.SPEAR_ST) { P.cdSpear = 0.3; this.floats.add(P.x, P.y + 2.6, P.z, t('out_of_breath'), '#ffdc78'); return; }
     G.st -= K.SPEAR_ST; G.stDelay = 0.6;
     const a = this.aimAngle(I);
     const charge = P.dashing && hypot(P.vx, P.vz) > 10;
@@ -1024,7 +1025,7 @@ export class Island {
     this.floats.add(P.x, P.y + 2.4, P.z, '-' + Math.round(dmg), '#ff5a4a');
     Sfx.hurt(); flash('rgba(200,0,0,0.25)');
     this.shake = 0.25;
-    if (G.hp <= 0) { G.hp = 0; P.dead = true; this.blood(P.x, P.y + 1, P.z, 30); P.m.rotation.z = Math.PI / 2; P.m.position.y += 0.3; G.die(L(`${this.isl.name}にて討死`, `Fell in battle on ${islandName(this.isl)}`)); }
+    if (G.hp <= 0) { G.hp = 0; P.dead = true; this.blood(P.x, P.y + 1, P.z, 30); P.m.rotation.z = Math.PI / 2; P.m.position.y += 0.3; G.die(t('fell_on', { island: islandName(this.isl) })); }
     return true;
   }
   damageEnemy(e, dmg, kx, kz, src) {
@@ -1052,8 +1053,8 @@ export class Island {
       this.shake = 0.5; this.hitstop = 0.18;
       this.addPickup(e.x, e.z, K.genHeal, true);
       for (const s of this.enemies) if (s.alive && s.group === e.group) { s.state = 'rout'; s.routT = rand(3, 6); }
-      banner(L(`${e.short}を討ち取った！`, `${e.short} slain!`), L('配下の海賊は逃げ出した', 'His men scatter'));
-      msg(L(`${e.name}を討ち取った`, `Slew the ${e.name}`), 'kill', 4);
+      banner(t('slain', { short: e.short }), t('his_men_scatter'));
+      msg(t('slew_the', { name: e.name }), 'kill', 4);
       G.gold += 40;
     } else {
       G.kills++;
@@ -1153,7 +1154,7 @@ export class Island {
     }
     const brave = (e.info || this.boss).brave;
     const desired = brave ? 0 : 5;
-    if (brave && d > 5 && d < 15 && e.chargeCd <= 0) { e.charge = 0.55; e.chargeT = 0.7; e.chargeA = Math.atan2(uz, ux); this.floats.add(e.x, this.hAt(e.x, e.z) + 3, e.z, L('突撃！', 'Charge!'), '#ff7b5a'); return; }
+    if (brave && d > 5 && d < 15 && e.chargeCd <= 0) { e.charge = 0.55; e.chargeT = 0.7; e.chargeA = Math.atan2(uz, ux); this.floats.add(e.x, this.hAt(e.x, e.z) + 3, e.z, t('charge'), '#ff7b5a'); return; }
     if (d < e.r + P.r + e.reach && e.cd <= 0) { e.atkT = e.windup; return; }
     if (d > desired + 1.5) move(ux, uz, e.speed * sm);
     else if (d < desired - 1.5) move(-ux, -uz, e.speed * 0.6 * sm);
@@ -1210,7 +1211,7 @@ export class Island {
       pk.m.rotation.y += dt * 1.5;
       if (!P.dead && hypot(pk.x - P.x, pk.z - P.z) < 1.3) {
         pk.taken = true; G.hp = Math.min(G.maxHp, G.hp + pk.heal);
-        this.floats.add(P.x, P.y + 2.5, P.z, '+' + pk.heal + L(' おむすび', ' rice ball'), '#7dff8a'); Sfx.clang();
+        this.floats.add(P.x, P.y + 2.5, P.z, '+' + pk.heal + t('rice_ball'), '#7dff8a'); Sfx.clang();
       }
     }
     this.pickups = this.pickups.filter((p) => { if (p.taken || p.t > 40) { this.scene.remove(p.m); return false; } return true; });
@@ -1302,7 +1303,7 @@ export class Island {
     const P = this.P, near = [];
     for (const e of this.enemies) if (e.alive && e.type !== 'gen' && e.state === 'chase') { const d = hypot(e.x - P.x, e.z - P.z); if (d < 60) near.push([d, e]); }
     near.sort((p, q) => p[0] - q[0]);
-    for (const [, e] of near.filter(([, e]) => this.seen(e.x, this.hAt(e.x, e.z) + 1.2, e.z)).slice(0, 14)) this.tags.put(this.camera, e.x, this.hAt(e.x, e.z) + 2.4, e.z, e.type === 'gun' ? '▼鉄砲' : '▼', null, 'mk' + (e.type === 'gun' ? ' gun' : ''));
+    for (const [, e] of near.filter(([, e]) => this.seen(e.x, this.hAt(e.x, e.z) + 1.2, e.z)).slice(0, 14)) this.tags.put(this.camera, e.x, this.hAt(e.x, e.z) + 2.4, e.z, e.type === 'gun' ? t('gun_marker') : '▼', null, 'mk' + (e.type === 'gun' ? ' gun' : ''));
     const T = this.treasure;
     if (!T.taken) this.tags.put(this.camera, T.x, this.hAt(T.x, T.z) + 3, T.z, '★', null, 'mk gold');
     else this.tags.put(this.camera, this.ship.x, 9, this.ship.z, '⚓', null, 'mk ship');

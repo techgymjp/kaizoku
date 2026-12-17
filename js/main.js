@@ -6,8 +6,8 @@ import { crestCanvas } from './models.js';
 import { Island } from './island.js';
 import { Sfx } from './audio.js';
 import { $, msg, banner } from './ui.js';
-import { L, setLang, getLang, applyHTML, islandName } from './i18n.js';
-import { STORY, STORY_EN, zoneAt, ZONES, maxHpFor } from './data.js';
+import { t, setLang, getLang, applyHTML, islandName, placeName, LANGS } from './i18n.js';
+import { zoneAt, ZONES, maxHpFor } from './data.js';
 import { buildRoster, ERAS } from './samurai.js';
 import { LITE } from './perf.js';
 
@@ -114,7 +114,7 @@ canvas.addEventListener('wheel', (e) => { I.wheel += e.deltaY; e.preventDefault(
 
 // ---------------- 船長の名前 ----------------
 const nameInput = $('nameInput');
-const defaultName = () => L('源義経', 'Minamoto no Yoshitsune'); // 仮の名前（源平合戦がモチーフ）
+const defaultName = () => t('minamoto_no_yoshitsune'); // 仮の名前（源平合戦がモチーフ）
 let customName = '';
 try { customName = localStorage.getItem('kaizoku.name') || ''; } catch (e) { /* 保存できなくても遊べる */ }
 export function playerName() { return customName.trim() || defaultName(); }
@@ -147,14 +147,14 @@ async function boot() {
   applyHTML();
   // 画面左上の紋：笹竜胆
   { const mon = document.querySelector('.mon'); mon.textContent = ''; mon.style.backgroundImage = `url(${crestCanvas('rindo', '#f4f2ea', '#141414', 96).toDataURL()})`; mon.style.backgroundSize = 'cover'; }
-  setLoad(L('瀬戸内海の地形を読み込んでいます……', 'Loading the Seto Inland Sea…'));
+  setLoad(t('loading_the_seto_inland'));
   await loadDEM();
   islands = await (await fetch('data/islands.json')).json();
   seaRoutes = await fetch('data/searoutes.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
   harborsReal = await fetch('data/harbors.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   islandNames = await fetch('data/islandnames.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
   islets = await fetch('data/islets.json').then((r) => (r.ok ? r.json() : [])).catch(() => []);
-  setLoad(L('海と島々を描いています……', 'Drawing the sea and islands…'));
+  setLoad(t('drawing_the_sea_and'));
   await new Promise((r) => setTimeout(r, 30));
   startSea();
   $('loading').classList.add('hidden');
@@ -186,12 +186,13 @@ function showTitle() {
 }
 function renderStory(keepName) {
   if (!keepName) syncName();
-  const lines = getLang() === 'en' ? STORY_EN : STORY;
-  const nm = playerName().replace(/[<>&]/g, '');
-  const st = $('story'); if (st) st.innerHTML = lines.map((l) => `<p>${l.replace('{name}', `<b>${nm}</b>`)}</p>`).join('');
-  $('btnMute').textContent = Sfx.muted ? L('音：切', 'Sound: off') : L('音：入', 'Sound: on');
+  $('btnMute').textContent = Sfx.muted ? t('sound_off') : t('sound_on');
 }
-for (const b of document.querySelectorAll('.lang-btn')) b.addEventListener('click', () => { setLang(b.dataset.lang); renderStory(); updateHelp(); });
+// 言語の選択（タイトル画面）。それぞれの言語での名前を並べる
+const langSel = $('langSel');
+for (const [code, name] of LANGS) { const o = document.createElement('option'); o.value = code; o.textContent = name; langSel.appendChild(o); }
+langSel.value = getLang();
+langSel.addEventListener('change', () => { setLang(langSel.value); renderStory(); updateHelp(); });
 $('btnMute').addEventListener('click', () => { Sfx.init(); Sfx.toggle(); renderStory(); });
 // 全画面広告（アプリだけ）：プレイを始める・タイトルに戻る・再開・もう一度のたびに出す
 const interstitial = () => (window.Ads && Ads.available ? Ads.showInterstitial(3000) : Promise.resolve());
@@ -205,7 +206,7 @@ $('btnQuit').addEventListener('click', async () => { saveGame(); await interstit
 $('btnContinue').addEventListener('click', async () => { Sfx.init(); await interstitial(); continueGame(); });
 
 // ---------------- 遊び方（ページの中に重ねて出す） ----------------
-function openHowto() { $('howtoFrame').src = 'howto.html'; $('howto').classList.remove('hidden'); }
+function openHowto() { $('howtoFrame').src = 'howto.html?lang=' + encodeURIComponent(getLang()); $('howto').classList.remove('hidden'); }
 function closeHowto() { $('howto').classList.add('hidden'); }
 $('btnHowto').addEventListener('click', openHowto);
 $('btnHowto2').addEventListener('click', openHowto);
@@ -250,7 +251,7 @@ function canRevive() { return native && window.Ads && Ads.canReward && (G.revive
 function showRevive() {
   G.state = 'revive';
   $('revive').classList.remove('hidden');
-  $('reviveNote').textContent = L(`あと ${REVIVE_MAX - (G.revives || 0)} 回まで`, `${REVIVE_MAX - (G.revives || 0)} left`);
+  $('reviveNote').textContent = t('left', { v: REVIVE_MAX - (G.revives || 0) });
   let left = 8; $('reviveTime').textContent = left;
   clearInterval(reviveTimer);
   reviveTimer = setInterval(() => { left--; $('reviveTime').textContent = Math.max(0, left); if (left <= 0) giveUp(); }, 1000);
@@ -267,7 +268,7 @@ $('reviveWatch').addEventListener('click', async () => {
   G.revives = (G.revives || 0) + 1;
   G.hp = G.maxHp; G.st = G.maxSt; G.state = 'play'; G.lastHurt = G.t;
   if (mode === 'island' && island) island.revive(); else if (sea) sea.P.inv = 3;
-  banner(L('再び立ち上がった！', 'Back on your feet!'), L('体力が満タンになった', 'HP fully restored'));
+  banner(t('back_on_your_feet'), t('hp_fully_restored'));
   Sfx.bgm(G.final ? 'final' : mode === 'island' ? 'island' : 'sea');
 });
 
@@ -303,7 +304,7 @@ function continueGame() {
   G.fleet = new Map();
   for (const [key, type, zi, capJa, crewN] of d.fleet || []) {
     const z = ZONES[zi] || ZONES[1];
-    const cap = Object.values(ERAS).flat().find((c) => c.ja === capJa) || { ja: capJa || z.faction.name, en: capJa || z.faction.en, style: 'jp' };
+    const cap = Object.values(ERAS).flat().find((c) => c.ja === capJa) || { ja: capJa || z.faction.key, en: capJa || z.faction.key, factionKey: z.faction.key, style: 'jp', nameless: true };
     G.fleet.set(key, { type, cap, faction: z.faction, crewN });
   }
   const [x, zz, h] = d.ship;
@@ -322,17 +323,17 @@ function start(resumed) {
   sea.camInit = false;
   Sfx.bgm('sea');
   Sfx.horn(0.4);
-  if (resumed) banner(L('航海の続き', 'Voyage resumed'), L('西へ——目指すは巌流島', 'West — for Ganryūjima'));
-  else { clearSave(); banner(L('姫路港より出航', 'Setting sail from Himeji'), L('追い風を受けて西へ——目指すは巌流島', 'A tailwind blows west — for Ganryūjima')); }
-  msg(L('帆を張れ！ 風は西へ吹いている。潮の流れに気をつけろ。', 'Raise the sail! The wind blows west — mind the tidal currents.'), 'sys', 5);
-  setTimeout(() => msg(L('金色の光の柱が港。⚓の港に入れば自動で上陸し、財宝を奪いに行ける。', 'Golden pillars of light mark the ports. Sail into a ⚓ port to land and raid its treasure.'), 'sys', 6), 4000);
+  if (resumed) banner(t('voyage_resumed'), t('west_for_ganry_jima'));
+  else { clearSave(); banner(t('setting_sail_from_himeji'), t('a_tailwind_blows_west')); }
+  msg(t('raise_the_sail_the'), 'sys', 5);
+  setTimeout(() => msg(t('golden_pillars_of_light'), 'sys', 6), 4000);
   updateHelp();
 }
 function restart(toTitle) {
   if (island) { island.dispose(); island = null; }
   $('result').classList.add('hidden');
   $('msgs').innerHTML = '';
-  setLoad(L('新しい船を用意しています……', 'Preparing a new ship…'));
+  setLoad(t('preparing_a_new_ship'));
   $('loading').classList.remove('hidden');
   setTimeout(() => {
     startSea();
@@ -352,7 +353,7 @@ async function land(c) {
   if (document.pointerLockElement) document.exitPointerLock();
   G.state = 'loading';
   const name = islandName(c.isl);
-  setLoad(L(`${name}に上陸します……`, `Landing on ${name}…`));
+  setLoad(t('landing_on', { name }));
   $('loading').classList.remove('hidden');
   $('landPrompt').classList.add('hidden');
   G.zoneColor = zoneAt(G.lon || 135).faction.color;
@@ -367,7 +368,7 @@ async function land(c) {
   } catch (e) {
     console.error(e);
     island = null;
-    msg(L('上陸できなかった……', 'Could not land…'), 'warn', 4);
+    msg(t('could_not_land'), 'warn', 4);
   }
   $('loading').classList.add('hidden');
   G.state = 'play';
@@ -382,7 +383,7 @@ function board() {
   mode = 'sea';
   sea.resume(leftId);
   G.hp = G.maxHp; G.st = G.maxSt; // 船に戻ったら体力を全回復
-  banner(L('船に戻った', 'Back aboard'), L('体力が全回復した', 'HP fully restored'));
+  banner(t('back_aboard'), t('hp_fully_restored_2'));
   Sfx.bgm(G.final ? 'final' : 'sea');
   updateHelp();
 }
@@ -390,25 +391,25 @@ function die(reason) {
   if (G.state !== 'play') return;
   G.state = 'dying'; G.endT = 0; G.deathPlace = reason;
   Sfx.dirge();
-  banner(L('無念……', 'Defeated…'), reason);
+  banner(t('defeated'), reason);
 }
 function onGoal() {
   if (G.state !== 'play') return;
   G.state = 'clearing'; G.endT = 0;
   Sfx.bgm('clear'); Sfx.fanfare(); Sfx.bell();
   if (sea) sea.fw.show(sea.goal.x, 0, sea.goal.z, 30, true, 0.25, 180);
-  banner(L('巌流島に着いた！', 'You reached Ganryūjima!'), L(`瀬戸内の海賊王・${playerName()}、ここに誕生`, `${playerName()}, Pirate King of the Seto Inland Sea, is born`));
+  banner(t('you_reached_ganry_jima'), t('pirate_king_of_the', { v: playerName() }));
 }
 
 // ---------------- 結果 ----------------
 function rank(clear) {
   const g = G.gold;
-  if (clear) return g >= 6000 ? L('真の瀬戸内の海賊王', 'True Pirate King of the Seto Sea') : L('瀬戸内の海賊王', 'Pirate King of the Seto Sea');
-  if (g < 300) return L('船酔いの小悪党', 'Seasick Rascal');
-  if (g < 1200) return L('海賊見習い', 'Apprentice Pirate');
-  if (g < 3000) return L('島荒らし', 'Island Raider');
-  if (g < 6000) return L('瀬戸内の大海賊', 'Great Pirate of the Inland Sea');
-  return L('海賊王になりそこねた男', 'The Man Who Almost Became King');
+  if (clear) return g >= 6000 ? t('true_pirate_king_of') : t('pirate_king_of_the_2');
+  if (g < 300) return t('seasick_rascal');
+  if (g < 1200) return t('apprentice_pirate');
+  if (g < 3000) return t('island_raider');
+  if (g < 6000) return t('great_pirate_of_the');
+  return t('the_man_who_almost');
 }
 function showResult(clear) {
   clearSave();
@@ -416,43 +417,43 @@ function showResult(clear) {
   $('hud').classList.add('hidden');
   $('result').classList.remove('hidden');
   const h = $('rHead');
-  h.textContent = clear ? L('海賊王', 'PIRATE KING') : L('無　念', 'DEFEATED');
+  h.textContent = clear ? t('pirate_king') : t('defeated_2');
   h.classList.toggle('clear', clear);
-  $('rPlace').textContent = clear ? L('平家の怨霊を鎮め、巌流島に至る', 'Laid the Heike ghosts to rest and reached Ganryūjima') : G.deathPlace || '';
-  $('rTitle').textContent = L(`船長 ${playerName()}　称号：`, `Captain ${playerName()} — `) + rank(clear);
-  $('rGold').textContent = G.gold.toLocaleString() + L(' 両', ' ryō');
+  $('rPlace').textContent = clear ? t('laid_the_heike_ghosts') : G.deathPlace || '';
+  $('rTitle').textContent = t('captain', { v: playerName() }) + rank(clear);
+  $('rGold').textContent = G.gold.toLocaleString() + t('ry');
   $('rIsl').textContent = `${G.taken.size} / ${islands.length}`;
   $('rSunk').textContent = G.sunk;
   $('rKill').textContent = G.kills + G.bosses;
   $('rProg').textContent = Math.round(G.progress * 100) + '%';
   const s = Math.floor(G.t);
   $('rTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('rReviveRow').hidden = !G.revives; $('rRevive').textContent = L(`${G.revives || 0} 回`, `${G.revives || 0}×`);
+  $('rReviveRow').hidden = !G.revives; $('rRevive').textContent = t('text', { v: G.revives || 0 });
   const list = $('rList'); list.innerHTML = '';
   for (const id of G.taken) { const isl = islands.find((i) => i.id === id); if (!isl) continue; const c = document.createElement('span'); c.className = 'chip on'; c.textContent = islandName(isl); list.appendChild(c); }
   Sfx.crowd(0);
 }
 function shareText() {
-  const rv = G.revives ? L(`（復活 ${G.revives} 回）`, ` (revived ${G.revives}×)`) : '';
+  const rv = G.revives ? t('revived', { revives: G.revives }) : '';
   return shareText0() + rv;
 }
 function shareText0() {
   const clear = $('rHead').classList.contains('clear');
-  return L(`【瀬戸内の海賊王】船長${playerName()}は「${rank(clear)}」——財宝 ${G.gold.toLocaleString()} 両、${G.taken.size} 島を荒らし、${G.sunk} 艘を沈めた。`, `[Pirate King of the Seto Inland Sea] Captain ${playerName()}: ${rank(clear)} — ${G.gold.toLocaleString()} ryō of treasure, ${G.taken.size} islands raided, ${G.sunk} ships sunk.`);
+  return t('pirate_king_of_the_3', { v: playerName(), v2: rank(clear), v3: G.gold.toLocaleString(), size: G.taken.size, sunk: G.sunk });
 }
 $('shareX').addEventListener('click', () => open('https://x.com/intent/post?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(location.href.split('#')[0]), '_blank', 'noopener'));
-$('shareNative').addEventListener('click', () => { if (cap && cap.Plugins && cap.Plugins.Share) cap.Plugins.Share.share({ title: L('瀬戸内の海賊王', 'Pirate King of the Seto Inland Sea'), text: shareText(), url: 'https://techgymjp.github.io/kaizoku/' }).catch(() => {}); });
+$('shareNative').addEventListener('click', () => { if (cap && cap.Plugins && cap.Plugins.Share) cap.Plugins.Share.share({ title: t('pirate_king_of_the_4'), text: shareText(), url: 'https://techgymjp.github.io/kaizoku/' }).catch(() => {}); });
 $('shareLine').addEventListener('click', () => open('https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(location.href.split('#')[0]) + '&text=' + encodeURIComponent(shareText()), '_blank', 'noopener'));
 
 // ---------------- HUD ----------------
 function updateHelp() {
   const sea = mode === 'sea';
   $('seaHelp').innerHTML = sea
-    ? L('<kbd>W</kbd><kbd>S</kbd>帆 <kbd>A</kbd><kbd>D</kbd>舵 <kbd>J</kbd>鉄砲 <kbd>K</kbd>大砲 <kbd>Space</kbd>全速 <kbd>E</kbd>上陸　鉄砲は船の向きに撃つ', '<kbd>W</kbd><kbd>S</kbd> sail <kbd>A</kbd><kbd>D</kbd> steer <kbd>J</kbd> guns <kbd>K</kbd> cannon <kbd>Space</kbd> full sail <kbd>E</kbd> land · guns fire where the ship points')
-    : L('<kbd>W</kbd><kbd>S</kbd>前後 <kbd>A</kbd><kbd>D</kbd>向き <kbd>J</kbd>刀 <kbd>K</kbd>槍 <kbd>Space</kbd>駆　船に戻れば乗船', '<kbd>W</kbd><kbd>S</kbd> forward/back <kbd>A</kbd><kbd>D</kbd> turn <kbd>J</kbd> sword <kbd>K</kbd> spear <kbd>Space</kbd> full speed · walk to the ship to board');
-  const lab = sea ? [L('鉄砲', 'Guns'), L('大砲', 'Cannon'), L('全速', 'Full'), ''] : [L('刀', 'Sword'), L('槍', 'Spear'), L('全速', 'Full'), L('乗船', 'Board')];
+    ? t('w_s_sail_a')
+    : t('w_s_forward_back');
+  const lab = sea ? [t('guns'), t('cannon'), t('full'), ''] : [t('sword'), t('spear'), t('full'), t('board')];
   $('btnLand').classList.add('hidden'); // 上陸・乗船は港や船に近づけば自動
-  ['btnSword', 'btnSpear', 'btnDash', 'btnLand'].forEach((id, i) => { $(id).textContent = lab[i]; delete $(id).dataset.en; });
+  ['btnSword', 'btnSpear', 'btnDash', 'btnLand'].forEach((id, i) => { $(id).textContent = lab[i]; delete $(id).dataset.i18n; });
 }
 let hudT = 0;
 function updateHUD(dt) {
@@ -464,13 +465,13 @@ function updateHUD(dt) {
   $('hSunk').textContent = G.sunk; $('hKill').textContent = G.kills + G.bosses; $('hEsc').textContent = sea ? sea.enemies.filter((e) => e.pursue && !e.sink && !e.final).length : 0;
   let place = '';
   if (mode === 'island' && island) place = islandName(island.isl);
-  else if (sea && sea.zone) place = zoneName(sea.zone);
-  if (G.final && !G.finalCleared) place = L(`決戦　残り ${G.finalLeft ?? '?'} 艘`, `Final battle: ${G.finalLeft ?? '?'} ships left`);
+  else if (sea && sea.zone) place = placeName(sea.zone);
+  if (G.final && !G.finalCleared) place = t('final_battle_ships_left', { v: G.finalLeft ?? '?' });
   $('hPlace').textContent = place;
   let nh = mode === 'sea' && sea ? sea.nav : null;
   if (mode === 'island' && island && island.P) {
     const T = island.treasure, P = island.P, tg = T.taken ? island.ship : T;
-    nh = { x: tg.x, z: tg.z, d: Math.hypot(tg.x - P.x, tg.z - P.z) / 10, label: T.taken ? L('⚓ 船', '⚓ Ship') : L('★ 財宝', '★ Treasure'), isl: true, h: P.heading ?? P.face, px: P.x, pz: P.z };
+    nh = { x: tg.x, z: tg.z, d: Math.hypot(tg.x - P.x, tg.z - P.z) / 10, label: T.taken ? t('ship') : t('treasure'), isl: true, h: P.heading ?? P.face, px: P.x, pz: P.z };
   }
   const nv = $('harborNav');
   nv.classList.toggle('hidden', !nh);
@@ -478,22 +479,20 @@ function updateHUD(dt) {
     const P = nh.label ? { x: nh.px, z: nh.pz, h: nh.h } : sea.P, h = nh;
     const rel = Math.atan2(h.z - P.z, h.x - P.x) - P.h; // 船（主人公）の向きから見た方向
     $('navArrow').style.transform = `rotate(${(rel * 180) / Math.PI - 90}deg)`;
-    const nn = nh.label || (nh.goal ? L('巌流島', 'Ganryūjima') : islandName(nh.isl));
+    const nn = nh.label || (nh.goal ? t('ganry_jima') : islandName(nh.isl));
     if ($('navName').textContent !== nn) $('navName').textContent = nn;
     const km = nh.d * 10;
-    $('navInfo').textContent = (km >= 1000 ? `${(km / 1000).toFixed(1)}km` : `${Math.round(km)}m`) + (nh.goal && G.final && !G.finalCleared ? L(`　残り${G.finalLeft ?? '?'}艘`, ` · ${G.finalLeft ?? '?'} left`) : '');
+    $('navInfo').textContent = (km >= 1000 ? `${(km / 1000).toFixed(1)}km` : `${Math.round(km)}m`) + (nh.goal && G.final && !G.finalCleared ? t('left_2', { v: G.finalLeft ?? '?' }) : '');
   }
   const fr = mode === 'sea' && sea && sea.front && !sea.front.e.sink ? sea.front : null;
   const tg = $('target');
   tg.classList.toggle('hidden', !fr);
-  if (fr) { const pc = Math.round(hitChance(fr.d) * 100); tg.innerHTML = L(`正面　<b>${fr.e.name}</b>　${Math.round(fr.d * 10)}m　命中率 <b class="p${pc >= 70 ? 'h' : pc >= 40 ? 'm' : 'l'}">${pc}%</b>　敵兵 ${fr.e.crewN} 人`, `Ahead: <b>${fr.e.name}</b> ${Math.round(fr.d * 10)} m · hit <b class="p${pc >= 70 ? 'h' : pc >= 40 ? 'm' : 'l'}">${pc}%</b> · crew ${fr.e.crewN}`); }
+  if (fr) { const pc = Math.round(hitChance(fr.d) * 100); tg.innerHTML = t('ahead_m_hit_crew', { name: fr.e.name, v: Math.round(fr.d * 10), v2: pc >= 70 ? 'h' : pc >= 40 ? 'm' : 'l', pc, crewN: fr.e.crewN }); }
   const ti = mode === 'sea' && sea ? sea.tideInfo() : null;
-  $('hTide').textContent = ti ? L('潮：', 'Tide: ') + ti.text : '';
+  $('hTide').textContent = ti ? t('tide') + ti.text : '';
   $('hTide').classList.toggle('fast', !!(ti && ti.fast));
-  $('hWind').textContent = ti ? L('風：', 'Wind: ') + ti.wind : '';
+  $('hWind').textContent = ti ? t('wind') + ti.wind : '';
 }
-const ZONE_EN = { 大阪湾: 'Osaka Bay', 播磨灘: 'Harima Sea', 備讃瀬戸: 'Bisan Strait', 備後灘: 'Bingo Sea', 芸予諸島: 'Geiyo Islands', '安芸灘・広島湾': 'Aki Sea & Hiroshima Bay', '伊予灘・周防灘': 'Iyo & Suō Seas', 関門海峡: 'Kanmon Strait' };
-export function zoneName(z) { return getLang() === 'en' ? ZONE_EN[z.name] || z.name : z.name; }
 
 // ---------------- ループ ----------------
 let last = performance.now();
@@ -546,4 +545,4 @@ setInterval(() => { if (!document.hidden && !paused() && Sfx.state === 'interrup
 window.__kz = { get G() { return G; }, get sea() { return sea; }, get island() { return island; }, I,
   setPR(v) { perf.fixed = true; pixelRatio = v; renderer.setPixelRatio(v); renderer.setSize(innerWidth, innerHeight); } }; // 確認・撮影用
 // web-only:end
-boot().catch((e) => { console.error(e); setLoad('読み込みに失敗しました / Failed to load: ' + e.message); });
+boot().catch((e) => { console.error(e); setLoad(t('load_failed') + ' ' + e.message); });

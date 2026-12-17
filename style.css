@@ -193,6 +193,10 @@ body.touch #minimap { width: 132px; height: 99px; right: 10px; bottom: auto; top
 .lang-sel { margin-top: 12px; display: flex; gap: 8px; justify-content: center; }
 .lang-btn { font-family: var(--mincho); font-size: 14px; padding: 5px 16px; border-radius: 16px; cursor: pointer; color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); }
 .lang-btn.on { background: rgba(192,22,27,.85); border-color: #f0a090; font-weight: 700; }
+#langSel { font-family: var(--mincho), "Noto Serif", "Noto Serif KR", "Noto Serif TC", "Noto Sans Thai", "Noto Naskh Arabic", serif; font-size: 15px; padding: 5px 14px; border-radius: 16px; cursor: pointer; color: #fff; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.4); max-width: 80vw; }
+#langSel option { color: #000; }
+/* 日本語・英語以外：書体が無い文字は Noto で出す。アラビア語は右から左 */
+body:not(.lang-ja) { --mincho: "Shippori Mincho", "Noto Serif", "Noto Serif KR", "Noto Serif TC", "Noto Sans Thai", "Noto Naskh Arabic", serif; }
 body.lang-en .tbtn { font-size: 13px; letter-spacing: .02em; }
 body.lang-en .tbtn.dash { font-size: 12px; }
 body.lang-en .weap span { font-size: 11px; }

@@ -8,8 +8,8 @@ import { msg, banner, flash, Floats, Tags, $ } from './ui.js';
 import { eraOf } from './samurai.js';
 import { LITE } from './perf.js';
 import { Fireworks } from './fireworks.js';
-import { L, islandName, getLang, romaji } from './i18n.js';
-const N = (o) => L(o.name, o.en || o.name);
+import { t, islandName, capName, placeName } from './i18n.js';
+const N = (o) => placeName(o);
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -546,12 +546,12 @@ export class Sea {
     // ゴール
     g.fillStyle = '#ffffff'; g.font = '700 11px serif';
     const gx = tx(this.goal.x), gy = ty(this.goal.z);
-    if (gx > 0 && gx < W && gy > 0 && gy < H) { g.fillText(L('★巌流島', '★Ganryūjima'), gx - 6, gy + 4); }
+    if (gx > 0 && gx < W && gy > 0 && gy < H) { g.fillText(t('ganry_jima_2'), gx - 6, gy + 4); }
     // 自船
     g.save(); g.translate(tx(P.x), ty(P.z)); g.rotate(P.h);
     g.fillStyle = '#ffe14d'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(20, 0); g.lineTo(-12, -12); g.lineTo(-5, 0); g.lineTo(-12, 12); g.closePath(); g.stroke(); g.fill();
     g.restore();
-    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(W - 26, 4, 22, 22); g.fillStyle = '#fff'; g.font = '700 13px serif'; g.fillText(L('北', 'N'), W - 21, 20);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(W - 26, 4, 22, 22); g.fillStyle = '#fff'; g.font = '700 13px serif'; g.fillText(t('n'), W - 21, 20);
     const km5 = 500 / SEA_K * k; g.fillStyle = '#fff'; g.fillRect(8, H - 10, km5, 3); g.font = '11px serif'; g.fillText('5km', 8, H - 14);
     // 全体の進み具合
     const all = $('routebar');
@@ -574,7 +574,7 @@ export class Sea {
     const e = {
       key, ent, type, x, z, h: Math.atan2(this.P.z - z, this.P.x - x), v: 0, hp, maxHp: hp, m: null, faction, cd: rand(1, 3),
       speed: { kobaya: 27, seki: 21, ataka: 15 }[type] * SPD * (opt.spMul || 1), r: SHIP_LEN[type] * ENEMY_SCALE * 0.42, crew: [], crewN: ent ? ent.crewN : 8,
-      guard: opt.guard || null, pursue: opt.pursue ?? !opt.guard, far: false, cap, name: opt.name || (cap ? shipName(cap, type, getLang()) : L(faction.name, faction.en)), boss: !!opt.boss, wob: rand(0, TAU),
+      guard: opt.guard || null, pursue: opt.pursue ?? !opt.guard, far: false, cap, name: opt.name || (cap ? shipName(cap, type) : t(faction.key)), boss: !!opt.boss, wob: rand(0, TAU),
       dmg: { kobaya: 7, seki: 9, ataka: 12 }[type] * (opt.dmgMul || 1), guns: { kobaya: 1, seki: 2, ataka: 4 }[type], sink: 0, final: !!opt.final, ghost: faction.crest === 'heike', station: opt.station || null,
     };
     if (e.crewN < 8) e.hp = e.maxHp * e.crewN / 8;
@@ -659,7 +659,7 @@ export class Sea {
       const n = type === 'kobaya' && Math.random() < 0.5 ? 2 : 1;
       const cap = this.nextSeaCaptain(lon, zone);
       for (let i = 0; i < n; i++) this.spawnEnemy(type, x + i * 20, z + i * 12, zone.faction, { cap, hpMul: 1 + prog * 0.6, dmgMul: 1 + prog * 0.5 });
-      if (G.t - (this.lastWarn || -99) > 20) { msg(L(`${cap.ja}の船が現れた！（${zone.faction.name}）`, `${cap.en}'s ship sighted! (${zone.faction.en})`), 'warn', 4); this.lastWarn = G.t; Sfx.horn(0.25, 0, 0.95); }
+      if (G.t - (this.lastWarn || -99) > 20) { msg(t('ship_sighted', { captain: capName(cap), faction: t(zone.faction.key) }), 'warn', 4); this.lastWarn = G.t; Sfx.horn(0.25, 0, 0.95); }
       break;
     }
   }
@@ -667,7 +667,7 @@ export class Sea {
   nextSeaCaptain(lon, zone) {
     const G = this.G, q = G.roster && G.roster.sea[eraOf(lon)];
     while (q && q.length) { const c = q.shift(); if (!(G.slain && G.slain.has(c.ja))) return c; }
-    return { ja: zone.faction.name + 'の残党', en: 'remnants of ' + zone.faction.en, style: 'jp', nameless: true };
+    return { ja: zone.faction.key + ':remnants', en: zone.faction.key + ':remnants', factionKey: zone.faction.key, style: 'jp', nameless: true };
   }
   // 島ごとに縄張りを守る船を 3 隻。近づいたときに出す
   spawnGuards() {
@@ -695,7 +695,7 @@ export class Sea {
         const cap = caps[made];
         const type = made === 0 ? (prog > 0.35 ? 'ataka' : 'seki') : 'kobaya';
         const e = this.spawnEnemy(type, x, z, zone.faction, { cap, key: `g:${isl.id}:${made}`, guard: { id: isl.id, name, cx, cz, R, ang }, hpMul: 1 + prog * 0.6, dmgMul: 1 + prog * 0.5,
-          name: L(`${cap.ja}の${type === 'kobaya' ? '見張り船' : '守りの船'}（${name}）`, `${cap.en}'s ${type === 'kobaya' ? 'picket' : 'guard ship'} (${name})`) });
+          name: t(type === 'kobaya' ? 'picket_of' : 'guard_ship_of', { captain: capName(cap), island: name }) });
         e.h = ang + Math.PI / 2;
         made++;
       }
@@ -704,9 +704,9 @@ export class Sea {
   startFinal() {
     const G = this.G;
     G.final = true;
-    banner(L('決戦', 'The final battle'), L('平家の怨霊船団が巌流島に集結した。一艘残らず沈めよ', 'The Heike ghost fleet gathers at Ganryūjima. Sink every last ship!'));
+    banner(t('the_final_battle'), t('the_heike_ghost_fleet'));
     this.goalBeam.visible = true;
-    msg(L('「見るべきほどのことは見つ。今はただ自害せん」——平知盛の怨念が海を覆う', '“I have seen all there is to see.” — the grudge of Taira no Tomomori covers the sea'), 'say', 7);
+    msg(t('i_have_seen_all'), 'say', 7);
     Sfx.bgm('final');
     flash('rgba(120,0,0,0.35)');
     const fac = ZONES[ZONES.length - 1].faction;
@@ -721,8 +721,8 @@ export class Sea {
       spots.push([x, z]);
     }
     spots.forEach(([x, z], i) => {
-      if (i === 0) this.spawnEnemy('ataka', x, z, fac, { name: L('平知盛の御座船', 'Flagship of Taira no Tomomori'), boss: true, hpMul: 3.2, dmgMul: 1.6, final: true });
-      else this.spawnEnemy(i % 3 === 0 ? 'ataka' : 'seki', x, z, fac, { name: i % 3 === 0 ? L('平家の大船', 'Heike war barge') : L('平家の怨霊船', 'Heike ghost ship'), hpMul: 1.6, dmgMul: 1.4, final: true });
+      if (i === 0) this.spawnEnemy('ataka', x, z, fac, { name: t('flagship_of_taira_no'), boss: true, hpMul: 3.2, dmgMul: 1.6, final: true });
+      else this.spawnEnemy(i % 3 === 0 ? 'ataka' : 'seki', x, z, fac, { name: i % 3 === 0 ? t('heike_war_barge') : t('heike_ghost_ship'), hpMul: 1.6, dmgMul: 1.4, final: true });
     });
     // 航海で沈めなかった船は、生き残りがいれば全て巌流島のまわりに集結する
     for (const e of this.enemies) if (!e.final && !e.sink) { this.detachModel(e); e.sink = 99; }
@@ -759,14 +759,14 @@ export class Sea {
       const p = spot(140, 360 + Math.sqrt(i) * 50); if (!p) return;
       const type = big || i % 3 === 0 ? 'ataka' : 'seki', iname = islandName(isl);
       const e = this.spawnEnemy(type, p[0], p[1], zoneAt(isl.lon).faction, { cap, key: `aid:${isl.id}`, final: true, lite: true, pursue: false, station: { x: p[0], z: p[1] }, hpMul: 1.6, dmgMul: 1.3,
-        name: L(`${cap.ja}の援軍（${iname}）`, `${cap.en}'s reinforcements (${iname})`) });
+        name: t('reinforcements_of', { captain: capName(cap), island: iname }) });
       e.h = Math.atan2(dz - p[1], dx - p[0]) + Math.PI / 2;
       na++;
     });
-    if (na) setTimeout(() => msg(L(`財宝を奪わなかった ${na} の島から、武将が援軍に来た！`, `Warlords from ${na} islands you never raided have come as reinforcements!`), 'warn', 7), 2500);
-    if (n) msg(L(`航海で沈めなかった ${n} 艘の海賊船が、巌流島のまわりに集結している！`, `${n} pirate ships you left afloat have gathered around Ganryūjima!`), 'warn', 7);
+    if (na) setTimeout(() => msg(t('warlords_from_islands_you', { na }), 'warn', 7), 2500);
+    if (n) msg(t('pirate_ships_you_left', { n }), 'warn', 7);
     G.finalTotal = this.enemies.filter((e) => e.final).length;
-    if (G.finalTotal > 40) banner(L(`敵 ${G.finalTotal} 艘`, `${G.finalTotal} enemy ships`), L('瀬戸内の海賊が巌流島に集結した', 'The pirates of the Inland Sea gather at Ganryūjima'));
+    if (G.finalTotal > 40) banner(t('enemy_ships', { finalTotal: G.finalTotal }), t('the_pirates_of_the'));
   }
 
   // ---------------- 毎フレーム ----------------
@@ -805,7 +805,7 @@ export class Sea {
         const k = (1 - d / (w.r * 1.2)) * w.w.power;
         P.x += (dx / d * 3 - dz / d * 9) * k * dt; P.z += (dz / d * 3 + dx / d * 9) * k * dt;
         P.h += k * 0.6 * dt;
-        if (!w.warned) { w.warned = true; msg(L(`${w.w.name}に巻き込まれた！`, `Caught in the ${w.w.en}!`), 'warn', 4); Sfx.splash(0.5); }
+        if (!w.warned) { w.warned = true; msg(t('caught_in', { place: placeName(w.w) }), 'warn', 4); Sfx.splash(0.5); }
         if (d < w.r * 0.35 && P.inv <= 0) { this.hurtHull(4 * w.w.power, P.x, P.z, true); P.inv = 0.6; }
       } else if (d > w.r * 2) w.warned = false;
     }
@@ -813,7 +813,7 @@ export class Sea {
     const nx = P.x + Math.cos(P.h) * P.v * dt, nz = P.z + Math.sin(P.h) * P.v * dt;
     const bowX = nx + Math.cos(P.h) * PR * Math.sign(P.v || 1), bowZ = nz + Math.sin(P.h) * PR * Math.sign(P.v || 1);
     if (hSea(bowX, bowZ) > -1.2 || hSea(nx, nz) > -1.2 || this.isletAt(bowX, bowZ, 1) || this.isletAt(nx, nz, 3)) {
-      if (Math.abs(P.v) > 14 && P.inv <= 0) { this.hurtHull(Math.abs(P.v) / SPD * 0.25, P.x, P.z, true); msg(L('座礁した！', 'Ran aground!'), 'warn', 2); P.inv = 1; Sfx.crack(0.3); }
+      if (Math.abs(P.v) > 14 && P.inv <= 0) { this.hurtHull(Math.abs(P.v) / SPD * 0.25, P.x, P.z, true); msg(t('ran_aground'), 'warn', 2); P.inv = 1; Sfx.crack(0.3); }
       P.v *= -0.25;
     } else { P.x = nx; P.z = nz; }
     // 橋脚
@@ -892,7 +892,7 @@ export class Sea {
     G.lon = lon; G.lat = lat;
     const zone = zoneAt(lon);
     if (zone !== this.zone) {
-      if (this.zone) banner(N(zone), L(zone.faction.name + 'の海', 'Waters of the ' + zone.faction.en));
+      if (this.zone) banner(N(zone), t('waters_of', { faction: t(zone.faction.key) }));
       this.zone = zone;
     }
     // 最後の島を過ぎ、ナビに巌流島が出たら決戦（近づいたときも）
@@ -900,7 +900,7 @@ export class Sea {
     if (G.final) {
       const left = this.enemies.filter((e) => e.final && !e.sink).length;
       G.finalLeft = left;
-      if (left === 0 && !G.finalCleared) { G.finalCleared = true; banner(L('平家の怨霊、鎮まる', 'The Heike ghosts are laid to rest'), L('巌流島へ船を着けよ', 'Bring the ship to Ganryūjima')); Sfx.bell(); this.goalBeam.visible = true; Sfx.bgm('battle');
+      if (left === 0 && !G.finalCleared) { G.finalCleared = true; banner(t('the_heike_ghosts_are'), t('bring_the_ship_to')); Sfx.bell(); this.goalBeam.visible = true; Sfx.bgm('battle');
         // 全員討ち取ったら、巌流島の空に花火をたくさん
         for (let k = 0; k < 4; k++) this.fw.show(this.goal.x, 0, this.goal.z, 10, k === 3, 0.3, 140);
         this.fw.show(P.x + Math.cos(P.h) * 120, 0, P.z + Math.sin(P.h) * 120, 12, true, 0.45, 160);
@@ -908,14 +908,14 @@ export class Sea {
       const dg = Math.hypot(P.x - this.goal.x, P.z - this.goal.z);
       if (dg < 70) {
         if (G.finalCleared) { G.onGoal(); }
-        else if (this.t - (this.goalMsg || -9) > 5) { msg(L(`まだ平家の船が ${left} 艘残っている！`, `${left} Heike ships still remain!`), 'warn', 3); this.goalMsg = this.t; }
+        else if (this.t - (this.goalMsg || -9) > 5) { msg(t('heike_ships_still_remain', { left }), 'warn', 3); this.goalMsg = this.t; }
       }
     }
     // 名所・橋の案内
     for (const m of [...this.marks, ...this.bridges]) {
       if (m.seen) continue;
       const d = Math.hypot(m.x - P.x, m.z - P.z);
-      if (d < 260) { m.seen = true; const o = m.l || m.def; msg(L(`${o.name}${m.def && m.def.group ? `（${m.def.group}）` : ''}が見える`, `In sight: ${o.en || o.name}`), 'sys', 4); }
+      if (d < 260) { m.seen = true; const o = m.l || m.def; msg(t('in_sight', { place: placeName(o) + (m.def && m.def.groupKey ? t('group_suffix', { group: t(m.def.groupKey) }) : '') }), 'sys', 4); }
     }
     for (const m of this.marks) if (m.o.userData.tide) m.o.position.y = Math.sin(this.t * 0.15) * 0.6 - 0.2; // 潮の満ち引き
     for (const w of this.pools) w.group.children.forEach((c, i) => { c.rotation.z = this.t * (1.2 + i * 0.4); });
@@ -929,7 +929,7 @@ export class Sea {
       const nh = this.nearestHarbor();
       if (nh && nh.d < 11 * (nh.isl.harbor.beam.scale.x || 1) + 3 && (this.noAuto !== nh.isl.id || Math.hypot(P.x - this.noAutoX, P.z - this.noAutoZ) > 250)) {
         const h = nh.isl.harbor;
-        msg(L(`${nh.isl.name}の港に入った——上陸！`, `Entering the port of ${islandName(nh.isl)} — landing!`), 'sys', 3);
+        msg(t('entering_port_of', { island: islandName(nh.isl) }), 'sys', 3);
         G.land({ isl: nh.isl, px: h.lx, py: h.ly, shipPx: P.x / SEA_K, shipPy: P.z / SEA_K, heading: P.h, d: 0 });
       }
     }
@@ -999,15 +999,15 @@ export class Sea {
     const sp = Math.hypot(c.x, c.z) / KT;
     let strait = null;
     for (const s of this.straits) if (Math.hypot(P.x - s.x, P.z - s.z) < s.r * 0.8) strait = s;
-    const state = Math.abs(c.ph) < 0.2 ? L('潮止まり', 'Slack tide') : c.ph > 0 ? L('上げ潮', 'Flood tide') : L('下げ潮', 'Ebb tide');
+    const state = Math.abs(c.ph) < 0.2 ? t('slack_tide') : c.ph > 0 ? t('flood_tide') : t('ebb_tide');
     let side = '';
     if (sp > 0.3) {
       const rel = angDiff(Math.atan2(c.z, c.x), P.h);
-      side = Math.abs(rel) < 0.6 ? L('↑ 追い潮', '↑ with you') : Math.abs(rel) > 2.5 ? L('↓ 向かい潮', '↓ against you') : rel > 0 ? L('→ 右へ流される', '→ pushing right') : L('← 左へ流される', '← pushing left');
+      side = Math.abs(rel) < 0.6 ? t('with_you') : Math.abs(rel) > 2.5 ? t('against_you') : rel > 0 ? t('pushing_right') : t('pushing_left');
     }
     const wrel = Math.cos(P.h - WIND.dir);
-    const wind = wrel > 0.5 ? L('追い風', 'tailwind') : wrel < -0.5 ? L('向かい風', 'headwind') : L('横風', 'crosswind');
-    return { text: `${strait ? L(strait.name, strait.en) + ' ' : ''}${state} ${sp.toFixed(1)}${L('ノット', ' kt')} ${side}`, wind: L('東の風（西へ吹く）・', 'East wind (blowing west) · ') + wind, fast: sp > 4 };
+    const wind = wrel > 0.5 ? t('tailwind') : wrel < -0.5 ? t('headwind') : t('crosswind');
+    return { text: `${strait ? placeName(strait) + ' ' : ''}${state} ${sp.toFixed(1)}${t('kt')} ${side}`, wind: t('east_wind_blowing_west') + wind, fast: sp > 4 };
   }
   updateCamera(dt, I) {
     const P = this.P;
@@ -1159,7 +1159,7 @@ export class Sea {
   }
   throwBomb(aim) {
     const P = this.P, G = this.G;
-    if (G.st < 25) { this.floats.add(P.x, 8, P.z, L('息が切れた', 'Out of breath'), '#ffdc78'); P.cdBomb = 0.3; return; }
+    if (G.st < 25) { this.floats.add(P.x, 8, P.z, t('out_of_breath'), '#ffdc78'); P.cdBomb = 0.3; return; }
     G.st -= 25; G.stDelay = 0.8;
     P.cdBomb = 1.2;
     // 船首の大砲：船の向きに、約 1.8km 先へ
@@ -1251,7 +1251,7 @@ export class Sea {
         if (b.y <= 0.2) {
           b.life = 0;
           this.explode(b.x, b.z);
-          for (const e of this.enemies) { if (e.sink) continue; const dd = Math.hypot(e.x - b.x, e.z - b.z); if (dd < 18 + e.r) { const kill = dd < e.r + 5 ? 4 : 2; this.floats.add(e.x, 9, e.z, L(`砲撃！ ${kill} 人`, `Cannon! ${kill} down`), '#ffb040', true); this.hurtEnemy(e, (e.maxHp / 8) * kill + 0.01); } }
+          for (const e of this.enemies) { if (e.sink) continue; const dd = Math.hypot(e.x - b.x, e.z - b.z); if (dd < 18 + e.r) { const kill = dd < e.r + 5 ? 4 : 2; this.floats.add(e.x, 9, e.z, t('cannon_down', { kill }), '#ffb040', true); this.hurtEnemy(e, (e.maxHp / 8) * kill + 0.01); } }
         }
         continue;
       }
@@ -1262,7 +1262,7 @@ export class Sea {
           if (b.warn) b.warn.life = 0;
           if (Math.hypot(P.x - b.x, P.z - b.z) < CANNON_R + PR * 0.5) {
             this.hurtHull(b.dmg, b.x, b.z);
-            this.floats.add(P.x, 20, P.z, L('大砲が命中！', 'Cannonball hit!'), '#ff5040', true);
+            this.floats.add(P.x, 20, P.z, t('cannonball_hit'), '#ff5040', true);
             this.camShake = 1.2;
           }
         }
@@ -1276,8 +1276,8 @@ export class Sea {
             b.life = 0;
             if (b.ox === undefined) { this.hurtEnemy(e, b.dmg); break; }
             const d = Math.hypot(e.x - b.ox, e.z - b.oz);
-            if (Math.random() < hitChance(d)) { this.floats.add(e.x + rand(-2, 2), 7, e.z, L('命中！', 'Hit!'), '#ffe070'); this.hurtEnemy(e, e.maxHp / 8 + 0.01); }
-            else { this.floats.add(e.x + rand(-2, 2), 6, e.z, L('かすった', 'Graze'), '#aab'); this.spark(b.x, 3, b.z); Sfx.clang(); }
+            if (Math.random() < hitChance(d)) { this.floats.add(e.x + rand(-2, 2), 7, e.z, t('hit'), '#ffe070'); this.hurtEnemy(e, e.maxHp / 8 + 0.01); }
+            else { this.floats.add(e.x + rand(-2, 2), 6, e.z, t('graze'), '#aab'); this.spark(b.x, 3, b.z); Sfx.clang(); }
             break;
           }
         }
@@ -1330,11 +1330,11 @@ export class Sea {
     this.explode(e.x, e.z, true);
     const gold = { kobaya: 20, seki: 50, ataka: 150 }[e.type] * (e.boss ? 5 : 1);
     G.gold += gold;
-    this.floats.add(e.x, 10, e.z, L(`自爆！ +${gold}両`, `Self-destruct! +${gold} ryō`), '#ffd24a', true);
-    msg(L(`${e.name}の船員を全て倒した。船は自爆した！（撃沈 ${G.sunk}）`, `All hands on the ${e.name} are down — she blows herself up! (${G.sunk} sunk)`), 'kill', 4);
+    this.floats.add(e.x, 10, e.z, t('self_destruct_ry', { gold }), '#ffd24a', true);
+    msg(t('all_hands_on_the', { name: e.name, sunk: G.sunk }), 'kill', 4);
     for (let k = 0; k < 3; k++) setTimeout(() => this.explode(e.x + rand(-4, 4), e.z + rand(-4, 4), true), 150 + k * 260);
     flash('rgba(255,160,60,0.25)');
-    if (e.boss) banner(L('平知盛、海に沈む', 'Tomomori sinks beneath the waves'), L('「沈むは平家か、海賊王か」', '“Who sinks — the Heike, or the Pirate King?”'));
+    if (e.boss) banner(t('tomomori_sinks_beneath_the'), t('who_sinks_the_heike'));
     // 浮かぶ樽（兵糧・修理）
     if (Math.random() < (e.type === 'kobaya' ? 0.35 : 0.8) || e.boss) this.addLoot(e.x + rand(-4, 4), e.z + rand(-4, 4), e.type === 'ataka' ? 'big' : 'small');
   }
@@ -1347,7 +1347,7 @@ export class Sea {
     if (!silent) Sfx.crack(0.35);
     flash('rgba(200,0,0,0.18)');
     this.camShake = 0.6;
-    if (G.hp <= 0) { G.hp = 0; G.die(L('海の上で討死', 'Fell in battle at sea')); }
+    if (G.hp <= 0) { G.hp = 0; G.die(t('fell_in_battle_at')); }
   }
   updateEnemy(e, dt) {
     const P = this.P;
@@ -1371,7 +1371,7 @@ export class Sea {
           const x = e.x + rand(-150, 150), z = e.z + rand(-150, 150);
           if (this.waterAt(x, z, 3) && Math.hypot(P.x - x, P.z - z) > 600) {
             e.x = x; e.z = z; e.far = false; e.h = Math.atan2(P.z - z, P.x - x);
-            msg(L(`${e.name}が追いついてきた！（船員 ${e.crewN} 人）`, `${e.name} has caught up! (${e.crewN} crew)`), 'warn', 3);
+            msg(t('has_caught_up_crew', { name: e.name, crewN: e.crewN }), 'warn', 3);
             break;
           }
         }
@@ -1390,7 +1390,7 @@ export class Sea {
       const pd = Math.hypot(P.x - gd.cx, P.z - gd.cz);
       if (pd < gd.R + 60 || d < 200 || e.hp < e.maxHp) {
         e.pursue = true; this.G.guards.set(gd.id, 'fought');
-        msg(L(`${gd.name}の縄張りに入った！ 守りの船が来る`, `You entered the waters of ${gd.name}! Its guard ships attack`), 'warn', 3);
+        msg(t('you_entered_the_waters', { name: gd.name }), 'warn', 3);
         for (const f of this.enemies) if (f.guard && f.guard.id === gd.id) f.pursue = true;
       } else {
         gd.ang += dt * (e.speed * 0.45) / gd.R;
@@ -1421,7 +1421,7 @@ export class Sea {
     }
     if (d < e.r + PR) {
       e.x -= dx / d * (e.r + PR - d); e.z -= dz / d * (e.r + PR - d);
-      if (P.inv <= 0 && Math.abs(this.P.v) > 15) { this.hurtEnemy(e, Math.abs(P.v) / SPD * 1.2, true); P.inv = 0.6; this.floats.add(e.x, 9, e.z, L('体当たり！', 'Ram!'), '#ff9a5a'); }
+      if (P.inv <= 0 && Math.abs(this.P.v) > 15) { this.hurtEnemy(e, Math.abs(P.v) / SPD * 1.2, true); P.inv = 0.6; this.floats.add(e.x, 9, e.z, t('ram'), '#ff9a5a'); }
     }
     // 鉄砲を撃つ
     // 船首を自分の船に向けているときだけ、船首の大砲・鉄砲で撃つ
@@ -1492,7 +1492,7 @@ export class Sea {
     this.scene.add(ring);
     e.warnRing = { m: ring, e, life: lead + 1.5 };
     this.warns.push(e.warnRing);
-    this.floats.add(e.x, 12, e.z, L('大砲を構えた！', 'Cannon ready!'), '#ff6040', true);
+    this.floats.add(e.x, 12, e.z, t('cannon_ready'), '#ff6040', true);
     Sfx.horn(0.14, 0, 0.6, [0.5]);
   }
   updateWarns(dt) {
@@ -1558,7 +1558,7 @@ export class Sea {
         const fix = l.kind === 'big' ? 60 : 25;
         G.hp = Math.min(G.maxHp, G.hp + fix);
         G.gold += l.kind === 'big' ? 60 : 15;
-        this.floats.add(P.x, 8, P.z, L(`兵糧樽 体力+${fix}`, `Supply barrel: HP +${fix}`), '#7dff8a');
+        this.floats.add(P.x, 8, P.z, t('supply_barrel_hp', { fix }), '#7dff8a');
         Sfx.coin();
       }
     }
@@ -1577,8 +1577,8 @@ export class Sea {
     if (!cands.length) {
       const big = DEM.comps[comp] && DEM.comps[comp].area > 60000;
       const un = this.uninhabitedName(near.x * SEA_K, near.y * SEA_K, 250);
-      const nm = un ? L(un.name, romaji(un.kana || un.name)) + ' ' : '';
-      return { isl: null, why: big && !un ? L('本州・四国・九州には上陸できぬ', 'You cannot land on Honshu, Shikoku or Kyushu') : nm + L('（無人島）財宝はなさそうだ', '(uninhabited) — no treasure here') };
+      const nm = un ? islandName(un) + ' ' : '';
+      return { isl: null, why: big && !un ? t('you_cannot_land_on') : nm + t('uninhabited_no_treasure_here') };
     }
     cands.sort((a, b) => Math.hypot(a.px - near.x, a.py - near.y) - Math.hypot(b.px - near.x, b.py - near.y));
     return { isl: cands[0], px: near.x, py: near.y, shipPx: px, shipPy: py, heading: P.h, d: near.d };
@@ -1591,7 +1591,7 @@ export class Sea {
     el.classList.remove('hidden');
     if (!c.isl) { el.innerHTML = `<span class="dim">${c.why}</span>`; return; }
     const taken = this.G.taken.has(c.isl.id);
-    el.innerHTML = L(`<b>${c.isl.name}</b><small>（${c.isl.kana}）</small> ${taken ? '<span class="dim">財宝は奪った</span>' : '<span class="gold">財宝あり</span>'}<br><kbd>E</kbd> 上陸する`, `<b>${islandName(c.isl)}</b> ${taken ? '<span class="dim">already raided</span>' : '<span class="gold">treasure!</span>'}<br><kbd>E</kbd> Land`);
+    el.innerHTML = t('land_prompt', { island: islandName(c.isl), status: `<span class="${taken ? 'dim' : 'gold'}">${t(taken ? 'treasure_taken' : 'treasure_here')}</span>` });
   }
 
   // ---------------- 描画 ----------------
@@ -1624,13 +1624,12 @@ export class Sea {
     for (const [d, isl, cx0, cz0] of near.slice(0, narrow ? 4 : 8)) {
       const taken = this.G.taken.has(isl.id);
       const cx = !taken && isl.harbor ? isl.harbor.x : cx0, cz = !taken && isl.harbor ? isl.harbor.z : cz0;
-      const label = islandName(isl) + (taken ? L('　財宝は奪った', ' · raided') : narrow ? ' ⚓' : L(' ⚓港', ' ⚓ port'));
+      const label = islandName(isl) + (taken ? t('raided') : narrow ? ' ⚓' : t('port'));
 
     }
     const un = [];
     for (const u of this.uninhabited || []) { const d = Math.hypot(u.x - P.x, u.z - P.z); if (d < 1100) un.push([d, u]); }
     un.sort((p, q) => p[0] - q[0]);
-    if (false) for (const [, u] of un.slice(0, narrow ? 2 : 6)) this.tags.put(cam, u.x, u.h * VEX + 4, u.z, L(u.name + '（無人島）', romaji(u.kana || u.name) + ' (uninhabited)'), null, 'isl none');
     this.tags.end();
     this.miniT = (this.miniT || 0) - dt;
     if (this.miniT <= 0) { this.miniT = 0.2; this.drawMinimap(); }

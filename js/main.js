@@ -433,17 +433,20 @@ function showResult(clear) {
   for (const id of G.taken) { const isl = islands.find((i) => i.id === id); if (!isl) continue; const c = document.createElement('span'); c.className = 'chip on'; c.textContent = islandName(isl); list.appendChild(c); }
   Sfx.crowd(0);
 }
+// 共有するのは Web 版（GitHub Pages）の URL。共有文の最後に全言語共通のハッシュタグを付ける
+const WEB_URL = 'https://techgymjp.github.io/kaizoku/';
+const HASHTAG = '#techgym';
 function shareText() {
   const rv = G.revives ? t('revived', { revives: G.revives }) : '';
-  return shareText0() + rv;
+  return shareText0() + rv + ' ' + HASHTAG;
 }
 function shareText0() {
   const clear = $('rHead').classList.contains('clear');
   return t('pirate_king_of_the_3', { v: playerName(), v2: rank(clear), v3: G.gold.toLocaleString(), size: G.taken.size, sunk: G.sunk });
 }
-$('shareX').addEventListener('click', () => open('https://x.com/intent/post?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(location.href.split('#')[0]), '_blank', 'noopener'));
-$('shareNative').addEventListener('click', () => { if (cap && cap.Plugins && cap.Plugins.Share) cap.Plugins.Share.share({ title: t('pirate_king_of_the_4'), text: shareText(), url: 'https://techgymjp.github.io/kaizoku/' }).catch(() => {}); });
-$('shareLine').addEventListener('click', () => open('https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(location.href.split('#')[0]) + '&text=' + encodeURIComponent(shareText()), '_blank', 'noopener'));
+$('shareX').addEventListener('click', () => open('https://x.com/intent/post?text=' + encodeURIComponent(shareText()) + '&url=' + encodeURIComponent(WEB_URL), '_blank', 'noopener'));
+$('shareNative').addEventListener('click', () => { if (cap && cap.Plugins && cap.Plugins.Share) cap.Plugins.Share.share({ title: t('pirate_king_of_the_4'), text: shareText(), url: WEB_URL }).catch(() => {}); });
+$('shareLine').addEventListener('click', () => open('https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(WEB_URL) + '&text=' + encodeURIComponent(shareText()), '_blank', 'noopener'));
 
 // ---------------- HUD ----------------
 function updateHelp() {

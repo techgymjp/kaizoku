@@ -22,7 +22,7 @@ jobs:
       - name: Collect site files
         run: |
           mkdir _site
-          cp -r index.html howto.html style.css js data assets _site/
+          cp -r index.html howto.html style.css ogp.jpg js data assets _site/
           # 古いファイルが残らないよう、読み込むファイルに版番号を付ける
           V=${GITHUB_SHA::8}
           echo -n $V > _site/version.txt
